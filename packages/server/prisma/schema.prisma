@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String     @id @default(uuid())
+  username             String     @unique
+  passwordHash         String
+  publicKey            String     @db.Text
+  privateKeyEncrypted  String     @db.Text
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  messages             Message[]
+  auditLogs            AuditLog[]
+
+  @@index([username])
+  @@map("users")
+}
+
+model Message {
+  id                   String   @id @default(uuid())
+  userId               String
+  encryptedContent     String   @db.Text
+  encryptionIv         String
+  encryptionAuthTag    String
+  createdAt            DateTime @default(now())
+
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("messages")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  eventType   String
+  ipAddress   String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([eventType])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model EncryptionKey {
+  id           String    @id @default(uuid())
+  keyName      String    @unique
+  encryptedKey String    @db.Text
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  rotatedAt    DateTime?
+
+  @@map("encryption_keys")
+}

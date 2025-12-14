@@ -1,0 +1,42 @@
+{
+  "name": "ness-messaging-app",
+  "version": "1.0.0",
+  "description": "Secure messaging application with encrypted communication",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "pnpm run --parallel dev",
+    "dev:server": "pnpm --filter server dev",
+    "dev:client": "pnpm --filter client dev",
+    "build": "pnpm --filter shared build && pnpm --filter server build && pnpm --filter client build",
+    "test": "pnpm --filter server test",
+    "test:unit": "pnpm --filter server test:unit",
+    "test:integration": "pnpm --filter server test:integration",
+    "test:load": "pnpm --filter server test:load",
+    "lint": "pnpm run --recursive lint",
+    "db:migrate": "pnpm --filter server db:migrate",
+    "db:seed": "pnpm --filter server db:seed",
+    "db:studio": "pnpm --filter server db:studio",
+    "clean": "pnpm run --recursive clean"
+  },
+  "keywords": [
+    "messaging",
+    "encryption",
+    "secure",
+    "real-time"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3",
+    "prettier": "^3.1.0",
+    "eslint": "^8.55.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}

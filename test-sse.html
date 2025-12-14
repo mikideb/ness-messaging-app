@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSE Connection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .connected {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        #logs {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-bottom: 1px solid #ddd;
+        }
+        .error {
+            color: #d32f2f;
+        }
+        .success {
+            color: #388e3c;
+        }
+        .info {
+            color: #1976d2;
+        }
+        input, button {
+            padding: 10px;
+            margin: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1>SSE Connection Test</h1>
+
+    <div>
+        <h3>Step 1: Login to get a token</h3>
+        <input type="text" id="username" placeholder="Username (e.g., alice)" value="alice">
+        <input type="password" id="password" placeholder="Password" value="Test123456">
+        <button onclick="login()">Login</button>
+    </div>
+
+    <div id="tokenDisplay" style="display: none; margin: 10px 0;">
+        <strong>Token:</strong> <span id="token"></span>
+    </div>
+
+    <div>
+        <h3>Step 2: Test SSE Connection</h3>
+        <button onclick="connectSSE()" id="connectBtn" disabled>Connect to SSE</button>
+        <button onclick="disconnect()">Disconnect</button>
+    </div>
+
+    <div id="status" class="status disconnected">Disconnected</div>
+
+    <h3>Logs:</h3>
+    <div id="logs"></div>
+
+    <script>
+        let eventSource = null;
+        let accessToken = null;
+        const API_URL = 'http://localhost:3000';
+
+        function addLog(message, type = 'info') {
+            const logs = document.getElementById('logs');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            addLog(`Attempting login with username: ${username}`, 'info');
+
+            try {
+                const response = await fetch(`${API_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    addLog(`Login failed: ${error.error}`, 'error');
+                    return;
+                }
+
+                const data = await response.json();
+                accessToken = data.accessToken;
+
+                document.getElementById('token').textContent = accessToken.substring(0, 50) + '...';
+                document.getElementById('tokenDisplay').style.display = 'block';
+                document.getElementById('connectBtn').disabled = false;
+
+                addLog('Login successful! Token received.', 'success');
+                addLog('You can now connect to SSE.', 'info');
+            } catch (error) {
+                addLog(`Login error: ${error.message}`, 'error');
+            }
+        }
+
+        function connectSSE() {
+            if (!accessToken) {
+                addLog('No token available. Please login first.', 'error');
+                return;
+            }
+
+            if (eventSource) {
+                addLog('Already connected. Disconnect first.', 'error');
+                return;
+            }
+
+            addLog('Connecting to SSE...', 'info');
+            const url = `${API_URL}/api/events?token=${accessToken}`;
+            addLog(`URL: ${url}`, 'info');
+
+            try {
+                eventSource = new EventSource(url);
+
+                eventSource.addEventListener('connected', (event) => {
+                    addLog('SSE Connected!', 'success');
+                    addLog(`Connection data: ${event.data}`, 'info');
+                    document.getElementById('status').className = 'status connected';
+                    document.getElementById('status').textContent = 'Connected';
+                });
+
+                eventSource.addEventListener('message', (event) => {
+                    addLog(`Message received: ${event.data}`, 'success');
+                });
+
+                eventSource.addEventListener('heartbeat', (event) => {
+                    addLog(`Heartbeat: ${event.data}`, 'info');
+                });
+
+                eventSource.onerror = (error) => {
+                    addLog(`SSE Error occurred`, 'error');
+                    addLog(`ReadyState: ${eventSource.readyState}`, 'error');
+                    document.getElementById('status').className = 'status disconnected';
+                    document.getElementById('status').textContent = 'Disconnected (Error)';
+                };
+
+                eventSource.onopen = () => {
+                    addLog('EventSource opened', 'success');
+                };
+
+            } catch (error) {
+                addLog(`Failed to create EventSource: ${error.message}`, 'error');
+            }
+        }
+
+        function disconnect() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+                addLog('Disconnected from SSE', 'info');
+                document.getElementById('status').className = 'status disconnected';
+                document.getElementById('status').textContent = 'Disconnected';
+            }
+        }
+
+        addLog('Test page loaded. Enter credentials and click Login.', 'info');
+    </script>
+</body>
+</html>
